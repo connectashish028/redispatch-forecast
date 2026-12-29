@@ -51,8 +51,9 @@ def test_only_bottleneck_orders_of_named_towns_count():
 def test_wind_uses_the_german_day_and_is_empty_when_hours_are_missing():
     ts = pd.date_range('2025-12-31 23:00', periods=24 + 20, freq='h', tz='UTC')     # 1 Jan and 20 h of 2 Jan
     smard = pd.DataFrame({'timestamp': ts.astype(str), 'wind_onshore': 20000.0, 'wind_offshore': 5000.0})
+    smard.loc[0, 'wind_onshore'] += 24000       # 00:00 German time is 23:00 UTC of the day before
     wind = rr.wind_per_day(smard, pd.date_range('2026-01-01', '2026-01-02'))
-    assert wind.iloc[0] == 25 and pd.isna(wind.iloc[1])
+    assert wind.iloc[0] == 26 and pd.isna(wind.iloc[1])
 
 
 def test_position_prefers_the_substation_and_drops_a_place_far_from_the_grid():
