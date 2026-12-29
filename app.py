@@ -839,7 +839,7 @@ date_hi = data['wide'].index.max().date()
 
 
 # ---------------------- header ----------------------
-# Data-freshness indicator. SHN's Connect+ API has a typical 2-3 day
+# Data-freshness indicator. SHN ops have a typical 2-3 day
 # publication lag, so dashboard data trails real-time. Surfacing this
 # on the page header avoids the "is this thing broken?" question every
 # returning visitor would otherwise ask.
@@ -856,15 +856,10 @@ elif _lag_days <= 13:
                          f"publishing; dashboard will catch up automatically")
     _freshness_color  = '#ff7f0e'                 # warning amber
 else:
-    # >= 14 days: this is no longer "lag", it's an outage. Be explicit so
-    # visitors understand the dashboard isn't broken — SHN's Connect+ feed
-    # is. Operations themselves continue in the field; only the public
-    # publishing pipeline has stalled.
-    _freshness_phrase = (f"SHN's Connect+ feed has not published any new "
-                         f"redispatch operations in {_lag_days} days. This "
-                         f"is an upstream outage, not a dashboard issue — "
-                         f"data will resume automatically when SHN restores "
-                         f"publishing.")
+    # >= 14 days: this is no longer "lag". The app can't tell whether the
+    # source or the daily refresh stopped, so the text blames neither.
+    _freshness_phrase = (f"no new redispatch operations for {_lag_days} days. "
+                         f"The data source or the daily refresh has stopped.")
     _freshness_color  = '#ff3030'                 # critical red
 
 st.markdown(

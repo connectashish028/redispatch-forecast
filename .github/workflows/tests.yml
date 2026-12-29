@@ -31,7 +31,7 @@ jobs:
           # Slim install — just what the unit tests need (driver_attribution
           # is pure pandas/numpy; build_daily_summary needs pyarrow). No
           # streamlit, plotly, or lightgbm required to run the suite.
-          pip install pandas numpy pyarrow pytest
+          pip install pandas numpy pyarrow requests pytest
 
       - name: Run pytest
         run: pytest tests/ -v --tb=short
