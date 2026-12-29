@@ -87,3 +87,11 @@ def test_readme_numbers_match_the_data(stored):
     assert hours.iloc[-1] / hours.iloc[0] == pytest.approx(ratio, abs=0.11)
     assert 100 * totals.iloc[:10].sum() / totals.sum() == pytest.approx(share, abs=1)
     assert f'{totals.index[0]} is first' in text and f'{len(totals)} towns' in text
+
+
+def test_readme_model_table_matches_the_metrics():
+    text = (ROOT / 'README.md').read_text(encoding='utf-8')
+    metrics = json.loads((ROOT / 'models/metrics.json').read_text(encoding='utf-8'))
+    for h in ('1h', '6h', '24h'):
+        t = metrics[f'y_{h}']['test']
+        assert (f'| {h} | {t["roc_auc"]:.2f} | {t["pr_auc_cal"]:.2f} | {t["base_rate"]:.2f} | {t["brier_cal"]:.3f} |') in text

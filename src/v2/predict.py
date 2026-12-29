@@ -110,7 +110,7 @@ def plot_day(df: pd.DataFrame, town: str, date: str, save: Path | None = None):
                            label=f'{h}=1 (actual)' if h == 'y_1h' else None, zorder=5)
 
     ax.set_xticks(range(0, 24))
-    ax.set_xlabel('hour of day (UTC)')
+    ax.set_xlabel('hour of day (German time)')
     ax.set_ylabel('probability')
     ax.set_ylim(0, 1.0)
     ax.grid(alpha=0.3)

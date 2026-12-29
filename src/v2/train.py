@@ -9,7 +9,10 @@ Trains 3 models from data/processed/features.parquet:
 Time split:
   train: 2024-01-09 .. 2025-06-30
   val  : 2025-07-01 .. 2025-12-31    (early stopping + isotonic calibration)
-  test : 2026-01-01 .. 2026-03-30    (held out, never seen)
+  test : 2026-01-01 .. 2026-12-28    (held out, never seen)
+
+The repository holds SHN ops from 2025-11-10 only. For a new training, export the older months from
+redispatchdaten.de and set START_CUTOFF in build_timeseries.py to 2024-01-01.
 
 Class imbalance via is_unbalance=True (loss reweighting, no row drops).
 Town is one-hot encoded (int8) per user choice; native categorical would be

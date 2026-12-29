@@ -117,18 +117,18 @@ output drives the Why? panel — it predicts the probability that any
 given (hour × substation) cell will see redispatch in the next 24
 hours.
 
-Results on the test period, January to March 2026. The base rate is the PR-AUC of a random guess.
+The models trained on January 2024 to June 2025, with July to December 2025 for the calibration. Results on the test period, 1 January to 28 December 2026. The base rate is the PR-AUC of a random guess.
 
 | Horizon | ROC-AUC | PR-AUC | Base rate | Brier |
 |---|---|---|---|---|
-| 1h | 0.86 | 0.23 | 0.05 | 0.038 |
-| 6h | 0.86 | 0.32 | 0.07 | 0.052 |
-| 24h | 0.83 | 0.44 | 0.13 | 0.089 |
+| 1h | 0.86 | 0.25 | 0.04 | 0.036 |
+| 6h | 0.86 | 0.32 | 0.07 | 0.051 |
+| 24h | 0.82 | 0.40 | 0.12 | 0.087 |
 
-On newer data, 9 June to 28 December 2026, the 24-hour model gives PR-AUC 0.41 and ROC-AUC 0.80. The rule "hours with an order in the last 24 hours" gives 0.41 and 0.72. The rule sees orders up to the current hour, but SH Netz publishes them later. Run `python src/v2/baseline.py` to repeat this.
+On a part of this period, 9 June to 28 December 2026, the 24-hour model gives PR-AUC 0.41 and ROC-AUC 0.80. The rule "hours with an order in the last 24 hours" gives 0.41 and 0.72. The rule sees orders up to the current hour, but SH Netz publishes them later. Run `python src/v2/baseline.py` to repeat this.
 
 For each day, **TreeSHAP** decomposes every per-cell prediction into
-per-feature contributions. We aggregate the 198 features into six
+per-feature contributions. We aggregate the 201 features into six
 operator-friendly families:
 
 - **Recent activity** — has the grid been busy in the last 24h / 7d?
