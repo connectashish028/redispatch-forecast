@@ -11,7 +11,7 @@ Writes:
                                          kept for downstream feature work
 
 Pipeline:
-  1. Load raw asset-level rows, window to [2024-01-01, 2026-04-01).
+  1. Load raw asset-level rows, keep the last WINDOW_MONTHS months of data.
   2. Drop dead columns, 'UW' placeholder location.
   3. Dedup to op-level on (start, end, location).
   4. Filter duration (0, 1 week].
@@ -32,14 +32,12 @@ OUT_DIR       = ROOT / 'data' / 'processed'
 OUT_WIDE      = OUT_DIR / 'ts_15min_wide.parquet'
 OUT_LONG      = OUT_DIR / 'ts_15min_long.parquet'
 
-# START_CUTOFF auto-derives from "first of the month, WINDOW_MONTHS ago"
-# so the dashboard's date picker always exposes the full first day of the
-# earliest month in scope (e.g. Nov 1 today, Dec 1 in a month, etc.) rather
-# than a ragged today-180-days line. To pin a fixed evaluation window,
-# hard-code a pd.Timestamp here.
+# The window starts on the first of the month, WINDOW_MONTHS before the latest op
+# on disk (not before today). If SHN stops publishing, a window tied to today
+# slides past the data: the output first shrinks, then the build fails on zero
+# rows. To pin a fixed evaluation window, set START_CUTOFF to a pd.Timestamp.
 WINDOW_MONTHS = 6
-START_CUTOFF  = (pd.Timestamp.today().normalize().replace(day=1)
-                 - pd.DateOffset(months=WINDOW_MONTHS))
+START_CUTOFF  = None
 # END_CUTOFF is auto-detected in load_and_clean(): one day past the latest op
 # we have on disk, so build_timeseries always covers everything fetched so far
 # without manual edits.
@@ -50,7 +48,15 @@ TEST_REASON   = 'Funktionsnachweis'
 KEEP_REASONS  = ('Netzengpass I', 'Netzengpass')   # dominant reasons only
 
 
-def load_and_clean() -> pd.DataFrame:
+def window_start(latest: pd.Timestamp) -> pd.Timestamp:
+    """First day of the month, WINDOW_MONTHS before the month of `latest`."""
+    if START_CUTOFF is not None:
+        return START_CUTOFF
+    return latest.normalize().replace(day=1) - pd.DateOffset(months=WINDOW_MONTHS)
+
+
+def load_and_clean() -> tuple[pd.DataFrame, pd.Timestamp]:
+    """Return the cleaned town-level ops and the start of the window."""
     files = sorted(OPS_DIR.glob('chunk_*.parquet'))
     if not files:
         raise FileNotFoundError(f'no parquet chunks under data/raw/shn_operations_last_2y/')
@@ -64,8 +70,9 @@ def load_and_clean() -> pd.DataFrame:
     # day boundary. Falls back to the module-level constant if the user pinned one.
     upper = END_CUTOFF if END_CUTOFF is not None \
         else (raw['start'].max().normalize() + pd.Timedelta(days=1))
-    print(f'  window: {START_CUTOFF} -> {upper}')
-    df = raw[(raw['start'] >= START_CUTOFF) & (raw['start'] < upper)].copy()
+    lower = window_start(raw['start'].max())
+    print(f'  window: {lower} -> {upper}')
+    df = raw[(raw['start'] >= lower) & (raw['start'] < upper)].copy()
     df = df.drop(columns=['srId', 'Reason'], errors='ignore')
     df = df[df['location'] != 'UW']
 
@@ -87,7 +94,7 @@ def load_and_clean() -> pd.DataFrame:
 
     cols = ['start', 'end', 'duration_min', 'town',
             'reason', 'liabilityOfCompensation', 'controlStage', 'is_test']
-    return df_town[cols]
+    return df_town[cols], lower
 
 
 def expand_to_slots(ops: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray]:
@@ -137,7 +144,7 @@ def aggregate_long(expanded: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def pivot_wide(expanded: pd.DataFrame) -> pd.DataFrame:
+def pivot_wide(expanded: pd.DataFrame, lower: pd.Timestamp) -> pd.DataFrame:
     """Wide pivot: rows=ts (full 15-min grid), cols=town, values=active op count.
 
     Only ops with reason in KEEP_REASONS are counted, so each cell is
@@ -155,7 +162,7 @@ def pivot_wide(expanded: pd.DataFrame) -> pd.DataFrame:
     # Upper bound is the latest slot present in the data — auto-extends as we
     # fetch new chunks, no manual edit needed.
     upper = expanded['ts'].max()
-    full_idx = pd.date_range(START_CUTOFF, upper, freq=SLOT)
+    full_idx = pd.date_range(lower, upper, freq=SLOT)
     wide = wide.reindex(full_idx).fillna(0).astype('int16')
     wide.index.name = 'ts'
     wide.columns.name = None
@@ -166,7 +173,7 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     print('loading + cleaning ops...')
-    ops = load_and_clean()
+    ops, lower = load_and_clean()
     print(f'  town-exploded ops: {len(ops):,}')
     print(f'  unique towns     : {ops["town"].nunique()}')
     print(f'  window           : {ops["start"].min()}  ->  {ops["end"].max()}')
@@ -190,7 +197,7 @@ def main():
 
     print('pivoting to wide (ts x town, dominant reasons only)...')
     print(f'  reasons kept: {KEEP_REASONS}')
-    wide = pivot_wide(expanded)
+    wide = pivot_wide(expanded, lower)
     print(f'  wide shape: {wide.shape[0]:,} slots x {wide.shape[1]} towns')
     print(f'  ts range  : {wide.index.min()}  ->  {wide.index.max()}')
     print(f'  total active town-slots (>0): {int((wide > 0).values.sum()):,}')
