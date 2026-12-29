@@ -1,6 +1,6 @@
 name: Daily SHN data refresh
 
-# Runs once a day, fetches new redispatch ops from Connect+, rebuilds the
+# Runs once a day, fetches new redispatch ops from redispatchdaten.de, rebuilds the
 # processed parquets, and pushes back to main. Streamlit Cloud picks up the
 # push and redeploys automatically.
 
@@ -102,11 +102,10 @@ jobs:
                       "scikit-learn>=1.6,<1.7" joblib holidays
 
       - name: Fetch new SHN ops
-        # SHN's Connect+ API has had connectivity outages on top of its
-        # publication freeze. Don't block downstream steps if the API is
-        # unreachable — build_timeseries / score_today / summary should
-        # still run against the already-committed parquets.
-        run: python src/fetch_shn_ops.py --max-chunks 25
+        # A failed fetch doesn't block the later steps: they still run on the
+        # committed data. The last step then turns the job red.
+        id: fetch
+        run: python src/fetch_shn_ops.py
         continue-on-error: true
 
       - name: Refresh SMARD + weather cache
@@ -174,4 +173,10 @@ jobs:
             echo "Push rejected on attempt $attempt; retrying after rebase."
           done
           echo "All push attempts failed."
+          exit 1
+
+      - name: Fail the job if the SHN fetch failed
+        if: steps.fetch.outcome == 'failure'
+        run: |
+          echo "::error::The SHN fetch failed. See the step 'Fetch new SHN ops'."
           exit 1
