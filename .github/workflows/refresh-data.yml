@@ -32,7 +32,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           # default fetch-depth=1 is fine — we don't need the full git history
           # for either fetch or rebuild
@@ -84,7 +84,7 @@ jobs:
           fi
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -175,8 +175,11 @@ jobs:
           echo "All push attempts failed."
           exit 1
 
+      - name: Check the age of the committed data
+        run: python src/check_freshness.py
+
       - name: Fail the job if the SHN fetch failed
-        if: steps.fetch.outcome == 'failure'
+        if: ${{ !cancelled() && steps.fetch.outcome == 'failure' }}
         run: |
           echo "::error::The SHN fetch failed. See the step 'Fetch new SHN ops'."
           exit 1
