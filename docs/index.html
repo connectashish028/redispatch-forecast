@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redispatch in Schleswig-Holstein</title>
+<meta name="description" content="Pick any day since November 2025. See where the grid operator told power plants to change output, and how windy it was.">
+<style>
+:root { color-scheme: light dark; --page: #f4f6f8; --card: #fff; --line: #dfe4e9; --ink: #16202c; --muted: #5b6672; --grid: #e6e9ed; --axis: #b9c0c8; --wire: #c3cbd3; --mark: #d9541e; --soft: #ecb39b; --link: #1b64be; }
+@media (prefers-color-scheme: dark) { :root { --page: #0d1117; --card: #151b23; --line: #2b3138; --ink: #efefef; --muted: #a5adb6; --grid: #2b3138; --axis: #4b535c; --wire: #3b434d; --mark: #f0763c; --soft: #7d4a33; --link: #58a3f3; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 40px; display: grid; gap: 16px; }
+main > *, .card > *, .columns > * { min-width: 0; }
+h1 { margin: 0; font-size: 28px; line-height: 1.2; }
+h2 { margin: 0; font-size: 18px; }
+p { margin: 0; }
+a { color: var(--link); }
+[hidden] { display: none !important; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 12px; align-content: start; }
+.columns { display: grid; gap: 16px; align-content: start; }
+@media (min-width: 900px) { .wide { grid-template-columns: 1.35fr 1fr; } }
+.row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+button, select { min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid var(--axis); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--mark); }
+#play { min-width: 84px; background: var(--ink); color: var(--card); }
+#date { font-size: 19px; min-width: 9.5em; }
+svg { display: block; width: 100%; overflow: visible; }
+#map { overflow: hidden; }
+svg text { font-size: 13px; fill: var(--muted); }
+svg .strong { fill: var(--ink); font-weight: 600; paint-order: stroke; stroke: var(--card); stroke-width: 4px; pointer-events: none; }
+#bars, #wind, #map circle { cursor: pointer; }
+#bars { touch-action: pan-y; }
+#top { display: grid; gap: 6px; }
+#top button { display: grid; grid-template-columns: minmax(0, 3fr) 4fr 3.4em; gap: 12px; align-items: center; width: 100%; padding: 0 10px; font-weight: 400; text-align: left; border-color: var(--line); }
+#top button[aria-current="true"] { border-color: var(--ink); }
+#top i { height: 12px; border-radius: 0 3px 3px 0; background: var(--mark); }
+#top b { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { #map text { font-size: 20px; } #wind text { font-size: 17px; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="row" style="justify-content: space-between">
+    <div>
+      <h1>Redispatch in Schleswig-Holstein</h1>
+      <p class="muted">Pick a day or a town. A larger circle means more hours with an order from the grid operator.</p>
+    </div>
+    <p><a href="https://github.com/connectashish028/redispatch-forecast#readme">README</a> &nbsp; <a href="https://redispatch-forecast-project.streamlit.app/">Full app</a></p>
+  </header>
+  <noscript><p>The interactive map needs JavaScript. This is the summary of all days.</p><img src="images/orders-light.svg" alt="Hours with an order per town, and per day in four groups by wind" width="100%"></noscript>
+  <p id="message" role="status"></p>
+  <div id="app" hidden style="display: contents">
+    <section class="card" aria-label="Day">
+      <div class="row">
+        <span class="row" style="gap: 8px"><button type="button" id="prev" aria-label="Previous day">‹</button><button type="button" id="play">Play</button><button type="button" id="next" aria-label="Next day">›</button></span>
+        <strong id="date"></strong>
+        <span id="summary" class="muted"></span>
+      </div>
+      <p class="muted small">Town-hours with an order per day. One town with an order for 24 hours gives 24 town-hours.</p>
+      <svg id="bars" height="110" aria-hidden="true"></svg>
+      <input type="range" id="slider" min="0" aria-label="Day">
+    </section>
+    <div class="columns wide">
+      <div class="columns">
+        <section class="card" aria-label="Map">
+          <h2>Where the orders were</h2>
+          <svg id="map" viewBox="0 0 560 480" role="img" aria-label="Map of the 110 kV grid with one circle per town with an order"><path id="lines" fill="none" stroke="var(--wire)" stroke-width="1.3"/><g id="circles"></g><g id="scale"></g></svg>
+          <p id="unplaced" class="muted small"></p>
+        </section>
+        <section class="card" aria-label="Town">
+          <div class="row"><h2><label for="town">Town</label></h2><select id="town"></select></div>
+          <p id="towntext" class="muted"></p>
+          <svg id="townbars" height="96" role="img" aria-label="Hours with an order per day for this town"></svg>
+        </section>
+      </div>
+      <div class="columns">
+        <section class="card" aria-label="Busiest towns">
+          <h2>Busiest towns on this day</h2>
+          <div id="top"></div>
+        </section>
+        <section class="card" aria-label="Wind">
+          <h2>More wind, more orders</h2>
+          <svg id="wind" viewBox="0 0 440 210" role="img" aria-label="One dot per day: German wind output against town-hours with an order"></svg>
+          <p id="windtext" class="muted small"></p>
+          <p class="muted small">Not on every day: from 22 May to 17 June 2026 there were many orders, also on days with little wind.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+  <footer class="muted small">
+    <p id="updated"></p>
+    <p>Data: SH Netz, SMARD (CC BY 4.0), OpenStreetMap contributors (ODbL). Only orders for a grid bottleneck. The source publishes an order after it ends, so the last days can still grow. Wind is the average output of all of Germany.</p>
+  </footer>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const DAY = 864e5;
+const label = (day, options) => new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', { timeZone: 'UTC', ...options });
+const full = (day) => label(day, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const radius = (h) => Math.sqrt(h / 24) * 16;
+const hours = (h) => `${h} h`;
+let towns, days, keys, total, at, town, timer = null, hover = null;
+
+function bars(svg, values, top, selected, color) {
+  const W = Math.max(280, svg.clientWidth), H = svg.height.baseVal.value, bottom = H - 20, step = W / values.length, width = step * (step > 2 ? .8 : 1);
+  const bar = (v, i) => (v > 0 ? `M${(i * step).toFixed(1)} ${bottom}v${(-v / top * (bottom - 4)).toFixed(1)}h${width.toFixed(1)}V${bottom}z` : '');
+  let svgText = `<path d="${values.map(bar).join('')}" fill="var(--${color})"/><path d="${bar(values[selected], selected)}" fill="var(--mark)"/><line x1="0" x2="${W}" y1="${bottom}" y2="${bottom}" stroke="var(--axis)"/>`;
+  svgText += `<path d="M${((selected + .5) * step).toFixed(1)} ${bottom + 7}l-5 7h10z" fill="var(--ink)"/>`;
+  let free = 0;
+  keys.forEach((day, i) => {
+    const x = i * step, year = !i || day.slice(5, 7) === '01';
+    if ((i && !day.endsWith('-01')) || x < free || x > W - 50) return;
+    svgText += `<text x="${x.toFixed(1)}" y="${H - 5}">${label(day, year ? { month: 'short', year: 'numeric' } : { month: 'short' })}</text>`;
+    free = x + (year ? 76 : 48);
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = svgText;
+}
+
+function drawWind() {
+  const i = hover ?? at, wind = days[keys[i]].wind, top = Math.ceil(Math.max(...total) / 200) * 200, right = 50;
+  const x = (w) => 40 + w / right * 394, y = (t) => 172 - t / top * 156;
+  let svg = '';
+  for (let v = 0; v <= top; v += top / 4) svg += `<line x1="40" x2="440" y1="${y(v)}" y2="${y(v)}" stroke="var(--${v ? 'grid' : 'axis'})"/><text x="34" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let w = 0; w <= right; w += 10) svg += `<text x="${x(w)}" y="190" text-anchor="middle">${w}</text>`;
+  svg += '<text x="440" y="207" text-anchor="end">German wind output, GW</text>';
+  svg += keys.map((day, k) => (days[day].wind === null ? '' : `<circle cx="${x(days[day].wind).toFixed(1)}" cy="${y(total[k]).toFixed(1)}" r="3.5" fill="var(--mark)" fill-opacity=".35"/>`)).join('');
+  if (wind !== null) svg += `<circle cx="${x(wind)}" cy="${y(total[i])}" r="6" fill="var(--mark)" stroke="var(--ink)" stroke-width="2"/>`;
+  $('wind').innerHTML = svg;
+  $('windtext').textContent = `${full(keys[i])}: ${wind === null ? 'wind output not complete at the source yet' : `${wind} GW wind`}, ${Math.round(total[i])} town-hours. Click a dot to open its day.`;
+}
+
+function show() {
+  const day = keys[at], active = Object.entries(days[day].hours).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  $('date').textContent = full(day);
+  $('slider').value = at;
+  $('slider').setAttribute('aria-valuetext', full(day));
+  $('prev').disabled = at === 0;
+  $('next').disabled = at === keys.length - 1;
+  $('play').textContent = timer ? 'Pause' : 'Play';
+  $('summary').textContent = active.length ? `${Math.round(total[at])} town-hours in ${active.length} town${active.length > 1 ? 's' : ''}. Busier than ${Math.floor(total.filter((t) => t < total[at]).length / keys.length * 100)} % of all days.` : 'The source has no order for this day.';
+  bars($('bars'), total, Math.max(...total), at, 'soft');
+
+  const placed = active.filter(([name]) => towns[name]), names = [];
+  $('circles').innerHTML = placed.map(([name, h]) => { const [x, y] = towns[name]; return `<circle data-town="${esc(name)}" cx="${x}" cy="${y}" r="${radius(h).toFixed(1)}" fill="var(--mark)" fill-opacity=".55" stroke="${name === town ? 'var(--ink)' : 'none'}" stroke-width="2.5"><title>${esc(name)}: ${hours(h)}</title></circle>`; }).join('');
+  // Labels: the selected town first, then the busiest towns that leave room.
+  for (const name of [town, ...placed.map(([n]) => n)]) {
+    if (!towns[name] || names.length > 4 || names.some((n) => Math.abs(towns[n][1] - towns[name][1]) < 22 && Math.abs(towns[n][0] - towns[name][0]) < 150)) continue;
+    const [x, y] = towns[name], left = x > 380, gap = radius(days[day].hours[name] ?? 0) + 5;
+    names.push(name);
+    $('circles').insertAdjacentHTML('beforeend', `<text class="strong" x="${left ? x - gap : x + gap}" y="${y + 5}" text-anchor="${left ? 'end' : 'start'}">${esc(name)}</text>`);
+  }
+  const hidden = active.filter(([name]) => !towns[name]);
+  $('unplaced').textContent = hidden.length ? `Not on the map, because the position is not known: ${hidden.map(([n, h]) => `${n} (${hours(h)})`).join(', ')}.` : '';
+
+  $('top').innerHTML = active.slice(0, 6).map(([name, h]) => `<button type="button" data-town="${esc(name)}" aria-current="${name === town}"><span>${esc(name)}</span><i style="width: ${h / 24 * 100}%"></i><b>${hours(h)}</b></button>`).join('') || '<p class="muted">The source has no order for this day.</p>';
+
+  const own = keys.map((k) => days[k].hours[town] ?? 0);
+  $('town').value = town;
+  $('towntext').textContent = `${own[at] ? `${hours(own[at])} with an order on this day.` : 'No order on this day.'} Orders on ${own.filter(Boolean).length} of ${keys.length} days.`;
+  bars($('townbars'), own, 24, at, 'soft');
+  drawWind();
+}
+
+const stop = () => { clearInterval(timer); timer = null; };
+const go = (i) => { at = Math.max(0, Math.min(keys.length - 1, i)); hover = null; show(); };
+const jump = (i) => { stop(); go(i); };
+const pick = (e) => { const el = e.target.closest('[data-town]'); if (el) { town = el.dataset.town; show(); } };
+
+function play() {
+  if (timer) { stop(); show(); return; }
+  if (at === keys.length - 1) at = 0;
+  timer = setInterval(() => { if (at === keys.length - 1) { stop(); show(); } else go(at + 1); }, 350);
+  show();
+}
+
+function start(data) {
+  ({ towns, days } = data);
+  keys = Object.keys(days).sort();
+  total = keys.map((day) => Object.values(days[day].hours).reduce((a, b) => a + b, 0));
+  at = keys.length - 1;
+  const sum = {};
+  for (const day of keys) for (const [name, h] of Object.entries(days[day].hours)) sum[name] = (sum[name] ?? 0) + h;
+  town = Object.keys(sum).reduce((a, b) => (sum[b] > sum[a] ? b : a));
+  $('lines').setAttribute('d', data.grid);
+  $('scale').innerHTML = [[4, 330], [12, 405], [24, 488]].map(([h, x]) => `<circle cx="${x}" cy="20" r="${radius(h)}" fill="var(--mark)" fill-opacity=".55"/><text x="${x + radius(h) + 5}" y="25">${hours(h)}</text>`).join('');
+  $('town').innerHTML = Object.keys(sum).sort((a, b) => a.localeCompare(b, 'de')).map((n) => `<option>${esc(n)}</option>`).join('');
+  $('slider').max = keys.length - 1;
+  $('slider').oninput = (e) => jump(Number(e.target.value));
+  $('prev').onclick = () => jump(at - 1);
+  $('next').onclick = () => jump(at + 1);
+  $('play').onclick = play;
+  $('town').onchange = (e) => { town = e.target.value; show(); };
+  $('circles').onclick = pick;
+  $('top').onclick = pick;
+  const drag = (e) => { if (e.type === 'pointerdown' || e.buttons) { const box = $('bars').getBoundingClientRect(); jump(Math.floor((e.clientX - box.left) / box.width * keys.length)); } };
+  $('bars').onpointerdown = drag;
+  $('bars').onpointermove = drag;
+  // The dots have the same order as the days with a wind value.
+  const withWind = keys.map((_, i) => i).filter((i) => days[keys[i]].wind !== null);
+  const near = (e) => {
+    const box = $('wind').getBoundingClientRect(), dots = $('wind').querySelectorAll('circle'), px = (e.clientX - box.left) / box.width * 440, py = (e.clientY - box.top) / box.height * 210;
+    const gap = (k) => (dots[k].cx.baseVal.value - px) ** 2 + (dots[k].cy.baseVal.value - py) ** 2;
+    return withWind[withWind.map((_, k) => k).reduce((a, b) => (gap(b) < gap(a) ? b : a))];
+  };
+  $('wind').onpointermove = (e) => { if (e.pointerType === 'mouse') { hover = near(e); drawWind(); } };
+  $('wind').onpointerleave = () => { hover = null; drawWind(); };
+  $('wind').onclick = (e) => jump(near(e));
+  addEventListener('resize', show);
+  // The last day in the file is the day before the last order.
+  const age = Math.round((Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })) - Date.parse(keys.at(-1))) / DAY);
+  $('updated').textContent = `Period: ${full(keys[0])} to ${full(keys.at(-1))}${age > 4 ? `. The last day is ${age} days ago` : ''}.`;
+  $('message').hidden = true;
+  $('app').hidden = false;
+  show();
+}
+
+$('message').textContent = 'Loading the data…';
+fetch('data/map.json').then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(start).catch((error) => {
+  console.error(error);
+  $('message').innerHTML = 'The data did not load. Reload the page, or see the <a href="https://github.com/connectashish028/redispatch-forecast#readme">README</a>.';
+});
+</script>
+</body>
+</html>
