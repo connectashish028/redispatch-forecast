@@ -1,7 +1,7 @@
 name: tests
 
-# Run pytest on every push + PR. Uses the same dependency set as the
-# daily-refresh workflow so we catch any version drift early.
+# Lint and pytest on every push + PR, with the packages of the live dashboard
+# (requirements.txt), so a broken app.py or package version shows up here.
 
 on:
   push:
@@ -17,10 +17,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
           cache: 'pip'
@@ -28,10 +28,12 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          # Slim install — just what the unit tests need (driver_attribution
-          # is pure pandas/numpy; build_daily_summary needs pyarrow). No
-          # streamlit, plotly, or lightgbm required to run the suite.
-          pip install pandas numpy pyarrow requests pytest
+          # requirements.txt is what Streamlit Cloud installs, so the dashboard
+          # start test runs with the packages of the live app.
+          pip install -r requirements.txt requests pytest ruff
+
+      - name: Lint (real errors only, no style rules)
+        run: ruff check --select E9,F63,F7,F82 .
 
       - name: Run pytest
         run: pytest tests/ -v --tb=short
