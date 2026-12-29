@@ -20,7 +20,7 @@ def test_window_follows_latest_op():
     assert bt.window_start(pd.Timestamp('2026-05-07 13:09')) == pd.Timestamp('2025-11-01')
 
 
-def test_build_works_when_feed_is_years_old(tmp_path, monkeypatch):
+def test_build_keeps_the_last_months_of_a_stopped_feed(tmp_path, monkeypatch):
     """A stalled SHN feed must not empty the window, whatever today's date is."""
     monkeypatch.setattr(bt, 'OPS_DIR', tmp_path)
     monkeypatch.setattr(bt, 'OUT_DIR', tmp_path)
@@ -32,3 +32,5 @@ def test_build_works_when_feed_is_years_old(tmp_path, monkeypatch):
     wide = pd.read_parquet(tmp_path / 'wide.parquet')
     assert wide.index.min() == pd.Timestamp('2019-02-01')
     assert int((wide > 0).values.sum()) == 8      # two 1-hour ops; January is out
+    ts_long = pd.read_parquet(tmp_path / 'long.parquet')
+    assert ts_long['ts'].min() == pd.Timestamp('2019-02-01 10:00')
