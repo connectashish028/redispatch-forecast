@@ -72,8 +72,16 @@ def load_and_clean() -> tuple[pd.DataFrame, pd.Timestamp]:
         else (raw['start'].max().normalize() + pd.Timedelta(days=1))
     lower = window_start(raw['start'].max())
     print(f'  window: {lower} -> {upper}')
-    df = raw[(raw['start'] >= lower) & (raw['start'] < upper)].copy()
-    df = df.drop(columns=['srId', 'Reason'], errors='ignore')
+    df_town = split_towns(raw[(raw['start'] >= lower) & (raw['start'] < upper)])
+
+    cols = ['start', 'end', 'duration_min', 'town',
+            'reason', 'liabilityOfCompensation', 'controlStage', 'is_test']
+    return df_town[cols], lower
+
+
+def split_towns(raw: pd.DataFrame) -> pd.DataFrame:
+    """One row per op and town, without duplicate ops and ops over a week."""
+    df = raw.drop(columns=['srId', 'Reason'], errors='ignore')
     df = df[df['location'] != 'UW']
 
     df_ops = df.drop_duplicates(subset=['start', 'end', 'location']).reset_index(drop=True)
@@ -90,11 +98,7 @@ def load_and_clean() -> tuple[pd.DataFrame, pd.Timestamp]:
                .explode('town_list')
                .rename(columns={'town_list': 'town'})
                .reset_index(drop=True))
-    df_town = df_town[df_town['town'].str.len() > 0].reset_index(drop=True)
-
-    cols = ['start', 'end', 'duration_min', 'town',
-            'reason', 'liabilityOfCompensation', 'controlStage', 'is_test']
-    return df_town[cols], lower
+    return df_town[df_town['town'].str.len() > 0].reset_index(drop=True)
 
 
 def expand_to_slots(ops: pd.DataFrame) -> tuple[pd.DataFrame, np.ndarray]:

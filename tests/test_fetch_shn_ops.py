@@ -78,6 +78,12 @@ def test_bad_answer_raises_and_writes_nothing(raw_dir, body):
     assert new_ops(raw_dir) is None
 
 
+def test_order_without_length_has_an_empty_duration():
+    t = '02.06.2026 10:00:00'
+    got = fs.parse_export(csv(row('SHN2', 'A1', t, t).replace(';60;', ';;')))
+    assert got['duration'].tolist() == [0]
+
+
 def test_export_at_the_row_limit_raises(monkeypatch):
     monkeypatch.setattr(fs, 'MAX_ROWS', 2)
     with pytest.raises(ValueError, match='limit'):

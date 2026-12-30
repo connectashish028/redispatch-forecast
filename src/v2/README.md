@@ -11,6 +11,7 @@ from this baseline.
 |---|---|
 | `build_features.py` | hourly feature table from 15-min activity + SMARD + weather |
 | `train.py` | three LightGBM models, one per look-ahead window (1h, 6h, 24h) |
+| `day_ahead.py` | one model per town and day, with inputs known the day before |
 | `predict.py` | town + date -> hour-by-hour calibrated probabilities |
 | `score_today.py` | scheduled-scoring CLI; writes `data/predictions/predictions_<date>.parquet` |
 | `review_model.py` | end-to-end diagnostic (calibration, geographic, per-town PR-AUC) |

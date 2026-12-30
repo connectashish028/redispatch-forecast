@@ -107,6 +107,7 @@ def parse_export(text: str) -> pd.DataFrame:
     df = df.rename(columns=dict(COLUMNS.values()))[[name for _, name in COLUMNS.values()]]
     for c in ('start', 'end'):
         df[c] = pd.to_datetime(df[c], format='%d.%m.%Y %H:%M:%S')
+    df['duration'] = df['duration'].fillna('0')     # the site leaves it empty when start == end
     return df.astype({'duration': 'int64', 'controlStage': 'int64'})
 
 

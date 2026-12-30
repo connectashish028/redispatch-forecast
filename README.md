@@ -127,6 +127,17 @@ The models trained on January 2024 to June 2025, with July to December 2025 for 
 
 On a part of this period, 9 June to 28 December 2026, the 24-hour model gives PR-AUC 0.41 and ROC-AUC 0.80. The rule "hours with an order in the last 24 hours" gives 0.41 and 0.72. The rule sees orders up to the current hour, but SH Netz publishes them later. Run `python src/v2/baseline.py` to repeat this.
 
+**Day-ahead model.** `src/v2/day_ahead.py` gives the chance that a town has an order on the next day. It uses only what is known at 10:00 on the day before: orders that ended by then, and a wind and sun forecast for Husum, Heide and Fehmarn. It is not in the app yet. The test covers 1 July 2025 to 28 December 2026, and each quarter is trained only on earlier days. It is a test on past days, not a live record. A random guess gives PR-AUC 0.13.
+
+| Method | PR-AUC | ROC-AUC |
+|---|---|---|
+| Day-ahead model | 0.56 | 0.87 |
+| Logistic model, four inputs | 0.52 | 0.85 |
+| Day-ahead model without weather | 0.36 | 0.78 |
+| Rule: active hours in the last 28 days | 0.36 | 0.79 |
+
+These numbers are per town and day. Do not compare them with the table above, which is per town and hour.
+
 For each day, **TreeSHAP** decomposes every per-cell prediction into
 per-feature contributions. We aggregate the 201 features into six
 operator-friendly families:
@@ -158,6 +169,7 @@ A full local rebuild also needs `pip install -r requirements-dev.txt`:
 python src/build_timeseries.py            # 15-min activity matrix
 python src/v2/build_features.py           # ML feature table
 python src/v2/baseline.py                 # model against the simple rule
+python src/v2/day_ahead.py                # train and test the day-ahead model (loads its own data)
 python src/v2/score_today.py --date 2026-12-15  # one day's prediction + attribution
 python tools/render_readme.py             # README chart and map data
 pytest tests/ -v
@@ -211,6 +223,7 @@ for the entire history) ships in git.
 │       ├── build_features.py           hourly features for training + scoring
 │       ├── train.py                    three calibrated LightGBM models
 │       ├── score_today.py              writes predictions + TreeSHAP per day
+│       ├── day_ahead.py                chance of an order per town for the next day
 │       └── predict.py, baseline.py, review_model.py, labels.py
 │
 ├── models/                             trained boosters + isotonic calibrators
