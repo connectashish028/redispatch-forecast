@@ -566,7 +566,7 @@ def day_percentile(grid_hours: int) -> int:
 
 @st.cache_resource(show_spinner=False)
 def _feature_groups() -> dict[str, str]:
-    """Cached group assignment for the model's 198 features."""
+    """Cached group assignment for the model's 201 features."""
     import json
     fcols = json.loads((MODELS_DIR / 'feature_cols.json').read_text())
     return assign_groups(fcols)
@@ -1796,7 +1796,7 @@ with st.expander('About this dashboard'):
         '(Overpass), refreshed when the grid changes. Lines are coloured by '
         'the highest concurrent-op count among nearby substations.\n'
         '* **"Why?" attribution.** A LightGBM 24-hour-horizon forecast '
-        '(198 features, calibrated, ROC-AUC ≈ 0.83) decomposes each day\'s '
+        '(201 features, calibrated, ROC-AUC ≈ 0.82) decomposes each day\'s '
         'predicted busyness into six driver families using TreeSHAP. The '
         'narrative beneath the map summarises which families pushed the '
         'system toward or away from stress.\n'

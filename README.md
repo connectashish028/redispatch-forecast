@@ -2,66 +2,46 @@
 
 [![tests](https://github.com/connectashish028/redispatch-forecast/actions/workflows/tests.yml/badge.svg)](https://github.com/connectashish028/redispatch-forecast/actions/workflows/tests.yml)
 [![Daily refresh](https://github.com/connectashish028/redispatch-forecast/actions/workflows/refresh-data.yml/badge.svg)](https://github.com/connectashish028/redispatch-forecast/actions/workflows/refresh-data.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/)
 
-> Where, when, and **why** the SHN grid has had to step in.
-> A live dashboard over Schleswig-Holstein's 110 kV distribution network.
+Shows **where and when the grid operator tells power plants to change their output**, and explains which conditions drive it.
 
-![30-day animation of redispatch activity across SHN](docs/animation_30d.gif)
+**[Open the interactive map](https://connectashish028.github.io/redispatch-forecast/)** · [Full app](https://redispatch-forecast-project.streamlit.app/) (it can need a minute to wake up)
 
-*30 daily frames — green lines stay calm, blue/orange/red lines mean
-substations along that line ordered redispatch that day. The cluster on
-the windy North Sea coast (Husum, Heide, Reußenköge) is where Germany's
-generation surplus runs into a 110 kV bottleneck.*
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/orders-dark.svg">
+  <img src="docs/images/orders-light.svg" alt="Left: map with hours with a grid order per town. Right: average town-hours per day in four groups of days by wind." width="100%">
+</picture>
 
----
+| Very windy days against calm days | Ten busiest towns | 24-hour model |
+|---|---|---|
+| **3.2 ×** | **31 %** | **0.41** PR-AUC |
+| as many hours with an order. 10 November 2025 to 26 December 2026, 412 days. | of all hours, out of 165 towns. Lensahn is first. Eight of the ten are in the east, near the Baltic Sea. | 9 June to 28 December 2026. A random guess gives 0.13. The rule "busy in the last 24 hours" also gives 0.41. |
 
-## What's a redispatch event, in plain English?
+**Redispatch in one example:** wind farms in the north make more power than the 110 kV lines can move. Before a line has too much load, the grid operator tells a wind farm to make less power for some hours. The operator pays for the lost energy, and the grid fees in each electricity bill carry this cost.
 
-Wind farms in the north generate power faster than the local 110 kV
-lines can move it south. When that surplus would overload a line, the
-operator phones a wind farm and says **"please reduce output for the
-next two hours."** That phone call is one redispatch event.
+## How it works
 
-Each event has a cost (the wind farm gets paid for the lost generation
-out of grid fees, which feed back into your electricity bill), so a
-network with lots of redispatch is one that needs reinforcement —
-either bigger lines, or more storage, or more flexible demand.
+- Reads each order that SH Netz publishes for its grid, and keeps the orders for a grid bottleneck.
+- Turns the orders into hours per town, in 15-minute steps.
+- Three LightGBM models give the chance of an order in the next 1, 6 and 24 hours.
+- SHAP values show how wind, season and recent activity move each day up or down.
+- A daily GitHub Action gets new orders and redraws the chart and the map.
 
-This dashboard answers three questions:
+## Limits
 
-1. **Today** — which substations had redispatch and how busy were they?
-2. **Why?** — which grid conditions tilted the day toward stress?
-3. **By town** — how is one substation trending over the past 90 days?
+- Wind does not explain all orders. From 22 May to 17 June 2026 there were many orders, also on days with little wind. The data do not say why.
+- The model ranks hours and towns better than the simple rule on ROC-AUC (0.80 against 0.72), but not on PR-AUC. It uses measured wind, not a wind forecast.
+- SH Netz publishes an order only after it ends. The last days can still grow.
+- Wind is the average output of all of Germany, not the local wind.
+- A circle marks the substation of that name, or the town centre if the substation is not in OpenStreetMap. Four names have no known position.
+- Only the grid of SH Netz. No costs and no energy amounts.
 
----
+## More
 
-## Run it
+<details>
+<summary><b>The app, tab by tab</b></summary>
 
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
-
-Open <http://localhost:8501>. The dashboard ships with everything it
-needs to render historical attribution, including a daily-refresh
-summary committed to the repo. No API keys required.
-
-If you've cloned fresh and want a full local rebuild (or to score a
-specific date):
-
-```bash
-python src/build_timeseries.py            # 15-min activity matrix
-python src/v2/build_features.py           # ML feature table
-python src/v2/score_today.py --date 2026-04-15  # one day's prediction + attribution
-```
-
----
-
-## Tour
-
-### Tab 1 — *Today*
+**Tab 1 — *Today***
 
 Pick a date. The map shows every 110 kV line in Schleswig-Holstein,
 coloured by the highest concurrent-op count among nearby substations:
@@ -101,13 +81,13 @@ Two further drill-downs in expanders:
 - *See the numbers* — top-5 individual signals as TreeSHAP log-odds for
   the technically-curious reader.
 
-### Tab 1 — *Recent days animation* and *Custom window animation*
+**Tab 1 — *Recent days animation* and *Custom window animation***
 
 Same map, but moving. Pick a preset (last 3 / 7 / 14 / 30 / 90 days)
 or a custom range with explicit hourly/daily granularity. Drag the
 slider, press play, watch the grid heat and cool.
 
-### Tab 2 — *By town*
+**Tab 2 — *By town***
 
 Pick a substation, get:
 - 90-day daily-active-hours bar chart with a 7-day rolling average
@@ -117,26 +97,38 @@ Pick a substation, get:
 - Substation-level breakdown — which transformer inside the town
   actually got curtailed
 
----
+</details>
 
-## How "Why?" works
+<details>
+<summary><b>30-day animation</b></summary>
 
-The dashboard ships with three calibrated **LightGBM** models, one per
+![30-day animation of redispatch activity](docs/animation_30d.gif)
+
+An older 30-day period. Make a new one with `python tools/render_animation_gif.py`.
+
+</details>
+
+<details>
+<summary><b>Model results and method</b></summary>
+
+The app has three calibrated **LightGBM** models, one per
 forecast horizon (1h, 6h, 24h-ahead). The 24h model is the one whose
 output drives the Why? panel — it predicts the probability that any
 given (hour × substation) cell will see redispatch in the next 24
 hours.
 
-Performance on the held-out test slice (Jan – Mar 2026):
+The models trained on January 2024 to June 2025, with July to December 2025 for the calibration. Results on the test period, 1 January to 28 December 2026. The base rate is the PR-AUC of a random guess.
 
-| Horizon | ROC-AUC | PR-AUC | Brier |
-|---|---|---|---|
-| 1h | 0.86 | 0.23 | 0.038 |
-| 6h | 0.86 | 0.33 | 0.052 |
-| 24h | 0.83 | 0.44 | 0.089 |
+| Horizon | ROC-AUC | PR-AUC | Base rate | Brier |
+|---|---|---|---|---|
+| 1h | 0.86 | 0.25 | 0.04 | 0.036 |
+| 6h | 0.86 | 0.32 | 0.07 | 0.051 |
+| 24h | 0.82 | 0.40 | 0.12 | 0.087 |
+
+On a part of this period, 9 June to 28 December 2026, the 24-hour model gives PR-AUC 0.41 and ROC-AUC 0.80. The rule "hours with an order in the last 24 hours" gives 0.41 and 0.72. The rule sees orders up to the current hour, but SH Netz publishes them later. Run `python src/v2/baseline.py` to repeat this.
 
 For each day, **TreeSHAP** decomposes every per-cell prediction into
-per-feature contributions. We aggregate the 198 features into six
+per-feature contributions. We aggregate the 201 features into six
 operator-friendly families:
 
 - **Recent activity** — has the grid been busy in the last 24h / 7d?
@@ -150,11 +142,33 @@ The bars on the Why? panel are these six families' average per-cell
 log-odds contribution for the day, expressed as an odds-ratio change
 (`exp(logodds) - 1`).
 
----
+</details>
 
-## How the dashboard stays fresh
+<details>
+<summary><b>Run it yourself</b></summary>
 
-A GitHub Actions cron runs once a day at **04:30 UTC**:
+```bash
+pip install -r requirements.txt
+streamlit run app.py                      # http://localhost:8501, no API key
+```
+
+A full local rebuild also needs `pip install -r requirements-dev.txt`:
+
+```bash
+python src/build_timeseries.py            # 15-min activity matrix
+python src/v2/build_features.py           # ML feature table
+python src/v2/baseline.py                 # model against the simple rule
+python src/v2/score_today.py --date 2026-12-15  # one day's prediction + attribution
+python tools/render_readme.py             # README chart and map data
+pytest tests/ -v
+```
+
+</details>
+
+<details>
+<summary><b>Daily refresh</b></summary>
+
+A GitHub Actions cron runs once a day:
 
 1. Pull new SHN ops from [redispatchdaten.de](https://redispatchdaten.de)
 2. Refresh the SMARD market + Open-Meteo weather caches
@@ -162,22 +176,27 @@ A GitHub Actions cron runs once a day at **04:30 UTC**:
 4. Rebuild the ML feature table
 5. Score the most recent fully-coverable date
 6. Append today's attribution to the rolled-up summary parquet
-7. Commit + push the small artifacts; Streamlit Cloud picks up the
+7. Redraw the README chart and the map data
+8. Commit + push the small artifacts; Streamlit Cloud picks up the
    redeploy automatically
 
 Per-day TreeSHAP parquets stay on the runner (~600 KB × 800+ days =
 half a gigabyte). Only the rolled-up daily-summary file (~50 KB total
 for the entire history) ships in git.
 
----
+</details>
 
-## Repo layout
+<details>
+<summary><b>Repository layout</b></summary>
 
 ```
 .
 ├── app.py                              Streamlit dashboard
 ├── docs/
-│   └── animation_30d.gif               the GIF at the top of this README
+│   ├── index.html                      interactive map (GitHub Pages)
+│   ├── data/map.json                   hours per town and day, wind, map positions
+│   ├── images/                         README chart, light and dark
+│   └── animation_30d.gif               30-day animation
 │
 ├── src/
 │   ├── build_timeseries.py             SHN ops chunks → 15-min activity matrix
@@ -192,10 +211,12 @@ for the entire history) ships in git.
 │       ├── build_features.py           hourly features for training + scoring
 │       ├── train.py                    three calibrated LightGBM models
 │       ├── score_today.py              writes predictions + TreeSHAP per day
-│       └── predict.py, review_model.py, labels.py
+│       └── predict.py, baseline.py, review_model.py, labels.py
 │
 ├── models/                             trained boosters + isotonic calibrators
-├── tools/render_animation_gif.py       this README's GIF generator
+├── tools/
+│   ├── render_readme.py                README chart and map data (daily)
+│   └── render_animation_gif.py         30-day animation
 │
 ├── data/                               (mostly gitignored, regenerable)
 │   ├── raw/shn_operations_last_2y/     daily SHN ops chunks (committed)
@@ -206,56 +227,16 @@ for the entire history) ships in git.
 └── .github/workflows/refresh-data.yml  the daily cron above
 ```
 
----
+</details>
 
-## Limitations
-
-- **SHN only.** Coverage ends at the Schleswig-Holstein state border;
-  southern German DSOs aren't in scope.
-- **Town-centroid geocoding.** Many private 110 kV substations don't
-  publish exact coordinates; we approximate from the parent town.
-- **24-48h trailing edge.** The forecast feature pipeline trims a 24h
-  cooldown so labels are valid; SMARD/weather have their own ~24h
-  publication lag. The dashboard always trails real-time.
-- **Single weather location.** Berlin weather is used as a national
-  proxy. Good for temperature, weaker for the wind-heavy north coast.
-- **Forecast vintages, not actuals.** The model trains on historical
-  *actuals* of SMARD/weather. A v1.5 to-do is to use day-ahead forecast
-  vintages so train/serve skew goes to zero.
-
----
-
-## Tests
-
-Pytest suite covers the math invariants of the driver-attribution pipeline
-(group coverage, TreeSHAP-sum reconstruction, daily-summary round-trip).
-Runs in under 2 seconds; CI runs on every push.
-
-```bash
-pytest tests/ -v
-```
-
-## License
-
-MIT — see [LICENSE](LICENSE).
-
-## Reproducibility
-
-Everything is deterministic given:
-
-- The raw SHN ops chunks under `data/raw/shn_operations_last_2y/`
-- The committed SMARD/weather cache under `data/external/`
-- The committed model artifacts under `models/`
-
-A full local rebuild from raw to scored predictions takes ~5 minutes on
-a 16 GB laptop. The animation GIF in this README is regenerated by
-`python tools/render_animation_gif.py`.
-
----
-
-## Data sources
+<details>
+<summary><b>Data sources and license</b></summary>
 
 - **SHN ops** — Schleswig-Holstein Netz, published on [redispatchdaten.de](https://redispatchdaten.de) (public, daily refresh)
 - **SMARD market data** — [smard.de](https://www.smard.de) (regulator-published, hourly)
 - **Weather** — [Open-Meteo Historical Weather API](https://open-meteo.com) (ERA5 reanalysis, ~9 km grid)
 - **Grid topology** — OpenStreetMap via [Overpass API](https://overpass-api.de) (110 kV substations + lines, refreshed monthly)
+
+Code: MIT, see [LICENSE](LICENSE).
+
+</details>

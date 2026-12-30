@@ -140,6 +140,12 @@ jobs:
         run: |
           python src/build_daily_summary.py --append-date "${{ steps.score.outputs.scored_date }}"
 
+      - name: Redraw the README chart and the map data
+        # The data commit still runs when this fails. The last step then turns the job red.
+        id: charts
+        run: python tools/render_readme.py
+        continue-on-error: true
+
       - name: Commit and push if anything changed
         run: |
           git config user.name  "github-actions[bot]"
@@ -150,6 +156,8 @@ jobs:
                   data/processed/ts_15min_wide.parquet \
                   data/processed/ts_15min_long.parquet \
                   data/predictions/contributions_daily_summary.parquet \
+                  docs/data/map.json \
+                  docs/images/orders-*.svg \
                   || true
 
           if git diff --cached --quiet; then
@@ -182,4 +190,10 @@ jobs:
         if: ${{ !cancelled() && steps.fetch.outcome == 'failure' }}
         run: |
           echo "::error::The SHN fetch failed. See the step 'Fetch new SHN ops'."
+          exit 1
+
+      - name: Fail the job if the README chart failed
+        if: ${{ !cancelled() && steps.charts.outcome == 'failure' }}
+        run: |
+          echo "::error::The README chart failed. See the step 'Redraw the README chart and the map data'."
           exit 1

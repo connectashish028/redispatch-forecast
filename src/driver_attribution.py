@@ -11,7 +11,7 @@ magnitude, disagrees with the production model).
 
 Instead, we use LightGBM's built-in TreeSHAP (`booster.predict(X, pred_contrib=
 True)`) on the same model that scores the dashboard's predictions, and group
-the 198 features into 6 families a non-technical reader can scan in seconds:
+the 201 features into 6 families a non-technical reader can scan in seconds:
 
     Recent activity | Wind | Solar & temperature | Load & price | Calendar | Location
 

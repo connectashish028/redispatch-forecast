@@ -20,7 +20,7 @@ def root() -> Path:
 
 @pytest.fixture(scope='session')
 def feature_cols() -> list[str]:
-    """Production feature schema. Tests read this rather than hard-coding 198
+    """Production feature schema. Tests read this rather than hard-coding 201
     feature names — so adding a feature in train.py shouldn't break tests."""
     p = ROOT / 'models' / 'feature_cols.json'
     if not p.exists():

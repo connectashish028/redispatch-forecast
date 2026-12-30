@@ -96,6 +96,16 @@ def add_calendar(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def to_german_time(ext: pd.DataFrame) -> pd.DataFrame:
+    """Add `ts`, the hour in German local time without a zone, as in the SHN ops.
+
+    Each `ts` is unique: on the clock change in October the second 02:00 is dropped.
+    On the clock change in March, 02:00 does not exist; main() fills it from 01:00.
+    """
+    ts = pd.to_datetime(ext['timestamp'], utc=True).dt.tz_convert('Europe/Berlin').dt.tz_localize(None)
+    return ext.assign(ts=ts).drop_duplicates('ts')
+
+
 def main():
     print('loading hourly active matrix...')
     hourly_active = load_hourly_active()
@@ -136,8 +146,7 @@ def main():
     print(f'  usable range: {t_lo}  ->  {t_hi}')
 
     print('joining SMARD + weather...')
-    ext = pd.read_parquet(EXT_IN)
-    ext['ts'] = pd.to_datetime(ext['timestamp']).dt.tz_convert('UTC').dt.tz_localize(None)
+    ext = to_german_time(pd.read_parquet(EXT_IN))
     have   = [c for c in SMARD_COLS + WX_COLS if c in ext.columns]
     miss   = set(SMARD_COLS + WX_COLS) - set(have)
     if miss:
