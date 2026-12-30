@@ -53,6 +53,8 @@ models/*
 !models/metrics.json
 !models/model_y_*.txt
 !models/calibrator_y_*.joblib
+!models/day_ahead.txt
+!models/day_ahead_metrics.json
 
 # Daily prediction outputs (regenerable from src/v2/score_today.py).
 # Per-day parquets are large (~600 KB × 800+ days = ~500 MB); we keep them
