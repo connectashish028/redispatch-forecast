@@ -6,10 +6,9 @@ name: Daily SHN data refresh
 
 on:
   schedule:
-    # 04:30 UTC every day = 06:30 CEST in summer / 05:30 CET in winter,
-    # which is right after most early-morning ops are published and well
-    # before any working-hours visitors hit the dashboard.
-    - cron: '30 4 * * *'
+    # 09:15 UTC = 10:15 in German winter time, 11:15 in summer time. The forecast for
+    # tomorrow needs the orders that ended by 10:00. GitHub often starts this hours late.
+    - cron: '15 9 * * *'
   workflow_dispatch:        # also lets you trigger manually from the Actions tab
 
 permissions:
@@ -146,6 +145,14 @@ jobs:
         run: python tools/render_readme.py
         continue-on-error: true
 
+      - name: Forecast tomorrow
+        # Only with new orders: old data would look like calm days. The data commit
+        # still runs when this fails. The last step then turns the job red.
+        id: forecast
+        if: steps.fetch.outcome == 'success'
+        run: python src/v2/forecast_tomorrow.py
+        continue-on-error: true
+
       - name: Commit and push if anything changed
         run: |
           git config user.name  "github-actions[bot]"
@@ -159,6 +166,10 @@ jobs:
                   docs/data/map.json \
                   docs/images/orders-*.svg \
                   || true
+          # Not in the list above: git adds nothing when one path of a list is missing.
+          if [ -f data/predictions/day_ahead_forecasts.parquet ]; then
+            git add data/predictions/day_ahead_forecasts.parquet
+          fi
 
           if git diff --cached --quiet; then
             echo "No data changes — nothing to commit."
@@ -196,4 +207,10 @@ jobs:
         if: ${{ !cancelled() && steps.charts.outcome == 'failure' }}
         run: |
           echo "::error::The README chart failed. See the step 'Redraw the README chart and the map data'."
+          exit 1
+
+      - name: Fail the job if the forecast failed
+        if: ${{ !cancelled() && steps.forecast.outcome == 'failure' }}
+        run: |
+          echo "::error::The forecast for tomorrow failed. See the step 'Forecast tomorrow'."
           exit 1

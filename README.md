@@ -127,7 +127,7 @@ The models trained on January 2024 to June 2025, with July to December 2025 for 
 
 On a part of this period, 9 June to 28 December 2026, the 24-hour model gives PR-AUC 0.41 and ROC-AUC 0.80. The rule "hours with an order in the last 24 hours" gives 0.41 and 0.72. The rule sees orders up to the current hour, but SH Netz publishes them later. Run `python src/v2/baseline.py` to repeat this.
 
-**Day-ahead model.** `src/v2/day_ahead.py` gives the chance that a town has an order on the next day. It uses only what is known at 10:00 on the day before: orders that ended by then, and a wind and sun forecast for Husum, Heide and Fehmarn. It is not in the app yet. The test covers 1 July 2025 to 28 December 2026, and each quarter is trained only on earlier days. It is a test on past days, not a live record. A random guess gives PR-AUC 0.13.
+**Day-ahead model.** `src/v2/day_ahead.py` gives the chance that a town has an order on the next day. It uses only what is known at 10:00 on the day before: orders that ended by then, and a wind and sun forecast for Husum, Heide and Fehmarn. The daily job stores its forecast for the next day in `data/predictions/day_ahead_forecasts.parquet` and does not change it later. Run `python src/v2/forecast_tomorrow.py --score` to compare the stored days with the orders. The app does not show it yet. The test covers 1 July 2025 to 28 December 2026, and each quarter is trained only on earlier days. It is a test on past days, not a live record. A random guess gives PR-AUC 0.13.
 
 | Method | PR-AUC | ROC-AUC |
 |---|---|---|
@@ -189,7 +189,8 @@ A GitHub Actions cron runs once a day:
 5. Score the most recent fully-coverable date
 6. Append today's attribution to the rolled-up summary parquet
 7. Redraw the README chart and the map data
-8. Commit + push the small artifacts; Streamlit Cloud picks up the
+8. Store the day-ahead model's forecast for tomorrow
+9. Commit + push the small artifacts; Streamlit Cloud picks up the
    redeploy automatically
 
 Per-day TreeSHAP parquets stay on the runner (~600 KB × 800+ days =
@@ -224,6 +225,7 @@ for the entire history) ships in git.
 │       ├── train.py                    three calibrated LightGBM models
 │       ├── score_today.py              writes predictions + TreeSHAP per day
 │       ├── day_ahead.py                chance of an order per town for the next day
+│       ├── forecast_tomorrow.py        daily forecast, stored as a live record
 │       └── predict.py, baseline.py, review_model.py, labels.py
 │
 ├── models/                             trained boosters + isotonic calibrators

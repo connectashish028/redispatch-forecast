@@ -62,6 +62,7 @@ models/*
 # daily summary, which we DO commit (built by src/build_daily_summary.py).
 data/predictions/*
 !data/predictions/contributions_daily_summary.parquet
+!data/predictions/day_ahead_forecasts.parquet
 app_test.py
 
 # Loose artifacts dropped at the project root by older runs
