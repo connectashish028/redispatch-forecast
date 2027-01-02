@@ -83,11 +83,22 @@ HOURLY_VARIABLES = [
 ]
 
 
-def _get_with_retry(url: str, params: dict, max_retries: int = 6) -> dict:
-    """GET with exponential backoff on 429 / 5xx. Honours Retry-After when sent."""
+def _get_with_retry(url: str, params: dict, max_retries: int = 6, get=requests.get) -> dict:
+    """GET with exponential backoff on 429 / 5xx and on network errors.
+    Honours Retry-After when sent."""
     delay = 5.0
     for attempt in range(max_retries):
-        r = requests.get(url, params=params, timeout=120)
+        try:
+            # 10 s to connect, TLS handshake included, and 120 s to wait for data
+            r = get(url, params=params, timeout=(10, 120))
+        except requests.RequestException as e:
+            if attempt == max_retries - 1:
+                raise
+            print(f"    {type(e).__name__}; sleeping {delay:.0f}s "
+                  f"(attempt {attempt+1}/{max_retries})")
+            time.sleep(delay)
+            delay = min(delay * 2, 120)
+            continue
         if r.status_code == 200:
             return r.json()
         if r.status_code in (429, 500, 502, 503, 504):
